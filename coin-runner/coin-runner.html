@@ -1,0 +1,1779 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COIN RUNNER - Ultimate Boss Edition</title>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ min-height:100vh;
+ padding:20px 10px;
+ background:radial-gradient(circle at top,#25235a,#090b19 75%);
+ color:white;
+ font-family:Arial,sans-serif;
+ display:flex;
+ justify-content:center;
+ align-items:center;
+}
+
+.container{
+ width:950px;
+ max-width:100%;
+ text-align:center;
+}
+
+h1{
+ font-size:42px;
+ color:#00f5ff;
+ text-shadow:0 0 15px #00d9ff;
+ letter-spacing:3px;
+ margin:0 0 5px;
+}
+
+.subtitle{
+ color:#aaa;
+ margin-bottom:16px;
+}
+
+select{
+ background:#171d3a;
+ color:white;
+ border:2px solid #00eaff;
+ padding:12px;
+ border-radius:10px;
+ font-size:16px;
+ margin-bottom:15px;
+}
+
+.stats{
+ display:flex;
+ justify-content:space-around;
+ gap:8px;
+ flex-wrap:wrap;
+ margin-bottom:12px;
+}
+
+.stat{
+ background:#171d3a;
+ border:1px solid #444d80;
+ border-radius:12px;
+ padding:12px 20px;
+ min-width:110px;
+ font-weight:bold;
+}
+
+.stat span{
+ color:#00f5ff;
+ font-size:23px;
+}
+
+#stageInfo{
+ display:none;
+ font-size:22px;
+ color:#00f5ff;
+ font-weight:bold;
+ margin:12px;
+ text-shadow:0 0 12px currentColor;
+}
+
+#bossInfo{
+ display:none;
+ color:#ff526e;
+ font-size:18px;
+ font-weight:bold;
+ margin:8px;
+}
+
+.bossBar{
+ display:none;
+ height:18px;
+ background:#401525;
+ border:1px solid #ff315e;
+ border-radius:10px;
+ overflow:hidden;
+ margin:5px 0 8px;
+}
+
+#bossHealth{
+ height:100%;
+ width:100%;
+ background:linear-gradient(90deg,#ff315e,#ffb347);
+ transition:width .15s;
+}
+
+#bossHeal{
+ display:none;
+ color:#62ff9a;
+ font-size:13px;
+ margin-bottom:8px;
+}
+
+canvas{
+ width:100%;
+ height:auto;
+ border:3px solid #00eaff;
+ border-radius:15px;
+ display:block;
+ box-shadow:0 0 25px #00aaff66;
+ background:#10152d;
+ touch-action:none;
+}
+
+#message{
+ font-size:20px;
+ font-weight:bold;
+ min-height:35px;
+ margin-top:12px;
+ color:#ffe66d;
+}
+
+button{
+ margin:10px 5px;
+ background:linear-gradient(90deg,#00eaff,#7d48ff);
+ color:white;
+ border:0;
+ padding:14px 28px;
+ border-radius:12px;
+ font-size:18px;
+ font-weight:bold;
+ cursor:pointer;
+}
+
+button:hover{
+ filter:brightness(1.2);
+}
+
+.instructions{
+ color:#c4c8e8;
+ margin-top:12px;
+ line-height:1.8;
+ font-size:14px;
+}
+
+.mobileControls{
+ display:none;
+ justify-content:space-between;
+ gap:15px;
+ margin-top:12px;
+}
+
+.mobileControls button{
+ flex:1;
+ font-size:20px;
+ margin:0;
+ padding:18px 5px;
+}
+
+@media(max-width:600px){
+ h1{font-size:27px}
+ .stat{min-width:85px;padding:8px}
+ .stat span{font-size:18px}
+ button{padding:12px 18px}
+ #message{font-size:16px}
+ .mobileControls{display:flex}
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>⚡ COIN RUNNER ⚡</h1>
+<div class="subtitle">GTA ARCADE EDITION | ULTIMATE BOSS CHALLENGE</div>
+
+<select id="difficulty">
+ <option value="easy">🟢 LEICHT</option>
+ <option value="medium">🟡 MITTEL</option>
+ <option value="hard">🔴 SCHWER</option>
+ <option value="extreme">💀 EXTREM – 3 BOSS FIGHTS</option>
+</select>
+
+<div class="stats">
+ <div class="stat">🪙 SCORE<br><span id="score">0</span></div>
+ <div class="stat">❤️ LEBEN<br><span id="lives">5</span></div>
+ <div class="stat">⏱ ZEIT<br><span id="time">90</span>s</div>
+ <div class="stat">🔥 COMBO<br><span id="combo">0</span></div>
+ <div class="stat">🏆 REKORD<br><span id="highscore">0</span></div>
+</div>
+
+<div id="stageInfo">STAGE 1 / 3</div>
+
+<div id="bossInfo">
+ 👾 BOSS LEBEN: <span id="bossNumber">15</span>
+</div>
+
+<div class="bossBar" id="bossBar">
+ <div id="bossHealth"></div>
+</div>
+
+<div id="bossHeal">💚 BOSS REGENERATION AKTIV</div>
+
+<!-- DAS ECHTE INGAME SPIEL -->
+<canvas id="game" width="900" height="450"></canvas>
+
+<div id="message">
+ 🎮 Bereit? Starte dein Abenteuer!
+</div>
+
+<button onclick="startGame()">▶ SPIEL STARTEN</button>
+
+<div class="mobileControls">
+ <button onclick="jump()">⬆ SPRINGEN</button>
+ <button onclick="shoot()">🔥 SCHIESSEN</button>
+</div>
+
+<div class="instructions">
+ SPACE / ↑ / LINKSKLICK = SPRINGEN<br>
+ X / F / RECHTSKLICK = SCHIESSEN<br>
+ 🪙 Münze = +10 | 💎 Diamant = +25<br>
+ 🔥 COMBO ab 5 Münzen = +10 Bonus<br>
+ 👾 Gegner = -20 Punkte & 1 Leben<br>
+ 💚 Boss heilt sich alle 8 Sekunden um 1 HP<br>
+ 🏆 Boss besiegen = +250 Punkte<br>
+ 👑 Alle 3 Bosse besiegen = +500 Extra-Punkte!
+</div>
+
+</div>
+
+<script>
+
+// ======================================
+// ELEMENTE
+// ======================================
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+const $=id=>document.getElementById(id);
+
+const W=900;
+const H=450;
+const ground=380;
+
+let score=0;
+let lives=5;
+let time=90;
+let combo=0;
+let frame=0;
+
+let running=false;
+let bossMode=false;
+let bossDefeated=false;
+
+let animationId;
+let timer;
+let musicTimer;
+let audio;
+
+let coins=[];
+let enemies=[];
+let particles=[];
+let bullets=[];
+let enemyBullets=[];
+
+let invulnerable=0;
+let difficulty="easy";
+
+let highscore=Number(
+ localStorage.getItem("coinRunnerHighscore")||0
+);
+
+$("highscore").textContent=highscore;
+
+
+// ======================================
+// 3 WELTEN
+// ======================================
+
+const stages=[
+
+ {
+  name:"NEON CITY",
+  bossName:"NEON DEMON",
+  hp:15,
+  color:"#ff1744",
+  bg1:"#171a45",
+  bg2:"#30346b",
+  healSpeed:480,
+  enemySpeed:6.5
+ },
+
+ {
+  name:"LAVA WORLD",
+  bossName:"FIRE MONSTER",
+  hp:20,
+  color:"#ff6a00",
+  bg1:"#501313",
+  bg2:"#a52a16",
+  healSpeed:480,
+  enemySpeed:8
+ },
+
+ {
+  name:"ICE KINGDOM",
+  bossName:"ICE DESTROYER",
+  hp:25,
+  color:"#00eaff",
+  bg1:"#092c50",
+  bg2:"#397caa",
+  healSpeed:480,
+  enemySpeed:9.5
+ }
+
+];
+
+let stage=1;
+let bossHealCounter=0;
+
+
+// ======================================
+// SPIELER
+// ======================================
+
+const player={
+ x:110,
+ y:325,
+ w:42,
+ h:55,
+ vy:0,
+ jumping:false
+};
+
+
+// ======================================
+// BOSS
+// ======================================
+
+const boss={
+ x:755,
+ y:175,
+ w:105,
+ h:110,
+ hp:15,
+ maxHp:15,
+ fire:0
+};
+
+
+// ======================================
+// HINTERGRUND STERNE
+// ======================================
+
+let stars=[];
+
+for(let i=0;i<75;i++){
+
+ stars.push({
+  x:Math.random()*W,
+  y:Math.random()*300,
+  size:Math.random()*2+1
+ });
+
+}
+
+
+// ======================================
+// SOUND
+// ======================================
+
+function initAudio(){
+
+ if(!audio){
+
+  audio=new(
+   window.AudioContext||
+   window.webkitAudioContext
+  )();
+
+ }
+
+ if(audio.state==="suspended"){
+  audio.resume();
+ }
+
+}
+
+function sound(freq,duration,type="sine",volume=.06){
+
+ if(!audio)return;
+
+ const o=audio.createOscillator();
+ const g=audio.createGain();
+
+ o.type=type;
+ o.frequency.value=freq;
+
+ g.gain.setValueAtTime(volume,audio.currentTime);
+
+ g.gain.exponentialRampToValueAtTime(
+  .001,
+  audio.currentTime+duration
+ );
+
+ o.connect(g);
+ g.connect(audio.destination);
+
+ o.start();
+ o.stop(audio.currentTime+duration);
+
+}
+
+function stopMusic(){
+ clearInterval(musicTimer);
+}
+
+function playMusic(){
+
+ stopMusic();
+
+ const notes=[261,329,392,523,392,329,440,523];
+ let i=0;
+
+ musicTimer=setInterval(()=>{
+
+  if(running){
+   sound(notes[i++%notes.length],.2,"triangle",.018);
+  }
+
+ },260);
+
+}
+
+
+// ======================================
+// STEUERUNG
+// ======================================
+
+function jump(){
+
+ if(!running||player.jumping)return;
+
+ player.vy=-15;
+ player.jumping=true;
+
+ sound(350,.12,"square",.035);
+
+}
+
+function shoot(){
+
+ if(!running||!bossMode||bossDefeated)return;
+
+ if(bullets.length>6)return;
+
+ bullets.push({
+  x:player.x+player.w,
+  y:player.y+25,
+  r:6,
+  speed:12
+ });
+
+ sound(650,.08,"square",.025);
+
+}
+
+document.addEventListener("keydown",e=>{
+
+ if(
+  e.code==="Space"||
+  e.code==="ArrowUp"
+ ){
+
+  e.preventDefault();
+  jump();
+
+ }
+
+ if(
+  e.code==="KeyX"||
+  e.code==="KeyF"
+ ){
+
+  shoot();
+
+ }
+
+});
+
+canvas.addEventListener("pointerdown",e=>{
+
+ const rect=canvas.getBoundingClientRect();
+
+ const x=(e.clientX-rect.left)*W/rect.width;
+
+ if(x>W*.65){
+  shoot();
+ }else{
+  jump();
+ }
+
+});
+
+
+// ======================================
+// PARTIKEL
+// ======================================
+
+function addParticles(x,y,color){
+
+ for(let i=0;i<18;i++){
+
+  particles.push({
+
+   x,y,
+
+   vx:(Math.random()-.5)*9,
+   vy:(Math.random()-.5)*9,
+
+   life:35,
+   color
+
+  });
+
+ }
+
+}
+
+
+// ======================================
+// MÜNZEN
+// ======================================
+
+function createCoin(){
+
+ const bonus=Math.random()<.22;
+
+ coins.push({
+
+  x:950,
+  y:210+Math.random()*125,
+
+  r:bonus?19:15,
+  points:bonus?25:10,
+
+  bonus
+
+ });
+
+}
+
+
+// ======================================
+// GEGNER
+// ======================================
+
+function createEnemy(){
+
+ const flying=Math.random()<.48;
+
+ enemies.push({
+
+  x:950,
+
+  y:flying?220+Math.random()*90:ground-48,
+
+  w:flying?48:43,
+  h:flying?35:48,
+
+  flying,
+  bob:Math.random()*10
+
+ });
+
+}
+
+
+// ======================================
+// KOLLISION
+// ======================================
+
+function collision(a,b){
+
+ return(
+  a.x<b.x+b.w&&
+  a.x+a.w>b.x&&
+  a.y<b.y+b.h&&
+  a.y+a.h>b.y
+ );
+
+}
+
+
+// ======================================
+// STATS
+// ======================================
+
+function updateStats(){
+
+ $("score").textContent=score;
+ $("lives").textContent=lives;
+ $("time").textContent=time;
+ $("combo").textContent=combo;
+
+ if(score>highscore){
+
+  highscore=score;
+
+  localStorage.setItem(
+   "coinRunnerHighscore",
+   highscore
+  );
+
+  $("highscore").textContent=highscore;
+
+ }
+
+}
+
+
+// ======================================
+// BACKGROUND
+// ======================================
+
+function drawBackground(){
+
+ const current=stages[stage-1];
+
+ const g=ctx.createLinearGradient(0,0,0,H);
+
+ g.addColorStop(0,current.bg1);
+ g.addColorStop(1,current.bg2);
+
+ ctx.fillStyle=g;
+ ctx.fillRect(0,0,W,H);
+
+
+ // Sterne
+
+ stars.forEach(s=>{
+
+  ctx.globalAlpha=.4+Math.sin(frame/20+s.x)*.4;
+
+  ctx.fillStyle="white";
+
+  ctx.fillRect(s.x,s.y,s.size,s.size);
+
+ });
+
+ ctx.globalAlpha=1;
+
+
+ // STAGE 1: NEON CITY
+
+ if(stage===1){
+
+  for(let i=0;i<10;i++){
+
+   let x=i*110-(frame*.7)%110;
+
+   ctx.fillStyle="#202650";
+
+   ctx.fillRect(x,230,75,150);
+
+   ctx.fillStyle="#00d9ff";
+
+   for(let j=0;j<3;j++){
+
+    ctx.fillRect(x+12+j*20,250,8,12);
+    ctx.fillRect(x+12+j*20,285,8,12);
+
+   }
+
+  }
+
+ }
+
+
+ // STAGE 2: LAVA WORLD
+
+ if(stage===2){
+
+  for(let i=0;i<12;i++){
+
+   let x=i*100-(frame*1.3)%100;
+
+   ctx.fillStyle="#8b2915";
+
+   ctx.beginPath();
+
+   ctx.moveTo(x,380);
+
+   ctx.lineTo(
+    x+45,
+    220+Math.sin(frame/10+i)*15
+   );
+
+   ctx.lineTo(x+90,380);
+
+   ctx.fill();
+
+  }
+
+  for(let i=0;i<15;i++){
+
+   ctx.fillStyle="#ff9b24";
+
+   ctx.fillRect(
+    (i*83+frame*2)%W,
+    350+Math.sin(frame/8+i)*20,
+    7,7
+   );
+
+  }
+
+ }
+
+
+ // STAGE 3: ICE KINGDOM
+
+ if(stage===3){
+
+  for(let i=0;i<12;i++){
+
+   let x=i*100-(frame*.8)%100;
+
+   ctx.fillStyle="#b9f4ff";
+
+   ctx.beginPath();
+
+   ctx.moveTo(x,380);
+   ctx.lineTo(x+35,180);
+   ctx.lineTo(x+75,380);
+
+   ctx.fill();
+
+  }
+
+ }
+
+
+ // Boden
+
+ ctx.fillStyle="#11162d";
+ ctx.fillRect(0,ground,W,70);
+
+ ctx.fillStyle=current.color;
+ ctx.fillRect(0,ground,W,5);
+
+ ctx.fillStyle="#545b91";
+
+ for(let i=0;i<20;i++){
+
+  let x=(i*65-frame*6)%950;
+
+  if(x<0)x+=950;
+
+  ctx.fillRect(x,410,30,4);
+
+ }
+
+}
+
+
+// ======================================
+// SPIELER ZEICHNEN
+// ======================================
+
+function drawPlayer(){
+
+ ctx.fillStyle="#00000055";
+
+ ctx.fillRect(
+  player.x+3,
+  ground-5,
+  40,
+  6
+ );
+
+ ctx.fillStyle="#00eaff";
+
+ ctx.fillRect(
+  player.x,
+  player.y,
+  player.w,
+  player.h
+ );
+
+ ctx.strokeStyle="white";
+ ctx.lineWidth=2;
+
+ ctx.strokeRect(
+  player.x,
+  player.y,
+  player.w,
+  player.h
+ );
+
+ ctx.fillStyle="#11162d";
+
+ ctx.fillRect(
+  player.x+26,
+  player.y+13,
+  7,9
+ );
+
+ ctx.fillStyle="white";
+
+ ctx.fillRect(
+  player.x+28,
+  player.y+14,
+  3,4
+ );
+
+ ctx.fillStyle="#7950ff";
+
+ ctx.fillRect(player.x+3,player.y+48,13,9);
+ ctx.fillRect(player.x+26,player.y+48,13,9);
+
+ ctx.fillStyle="#ffffff44";
+
+ ctx.fillRect(
+  player.x+5,
+  player.y+5,
+  8,30
+ );
+
+}
+
+
+// ======================================
+// MÜNZEN ZEICHNEN
+// ======================================
+
+function drawCoins(){
+
+ coins.forEach(c=>{
+
+  ctx.save();
+
+  ctx.translate(c.x,c.y);
+
+  ctx.rotate(Math.sin(frame/8)*.2);
+
+  ctx.shadowBlur=22;
+
+  ctx.shadowColor=
+   c.bonus?"#00ffff":"#ffcc00";
+
+  ctx.fillStyle=
+   c.bonus?"#00eaff":"#ffcf24";
+
+  ctx.beginPath();
+
+  ctx.arc(0,0,c.r,0,Math.PI*2);
+
+  ctx.fill();
+
+  ctx.fillStyle="white";
+
+  ctx.font="bold 18px Arial";
+
+  ctx.fillText(c.bonus?"★":"$",-8,6);
+
+  ctx.restore();
+
+ });
+
+}
+
+
+// ======================================
+// GEGNER ZEICHNEN
+// ======================================
+
+function drawEnemies(){
+
+ enemies.forEach(e=>{
+
+  const y=e.y+Math.sin(frame/7+e.bob)*5;
+
+  ctx.save();
+
+  ctx.shadowBlur=18;
+  ctx.shadowColor="#ff315e";
+
+  ctx.fillStyle=e.flying?"#ff8c35":"#ff315e";
+
+  ctx.fillRect(e.x,y,e.w,e.h);
+
+  ctx.fillStyle="#ffd166";
+
+  if(e.flying){
+
+   ctx.beginPath();
+
+   ctx.moveTo(e.x+8,y+12);
+   ctx.lineTo(e.x-12,y-8+Math.sin(frame/3)*5);
+   ctx.lineTo(e.x+22,y+15);
+
+   ctx.fill();
+
+   ctx.beginPath();
+
+   ctx.moveTo(e.x+35,y+12);
+   ctx.lineTo(e.x+58,y-8+Math.sin(frame/3)*5);
+   ctx.lineTo(e.x+25,y+15);
+
+   ctx.fill();
+
+  }else{
+
+   ctx.beginPath();
+
+   ctx.moveTo(e.x+5,y);
+   ctx.lineTo(e.x+9,y-12);
+   ctx.lineTo(e.x+17,y);
+
+   ctx.fill();
+
+   ctx.beginPath();
+
+   ctx.moveTo(e.x+27,y);
+   ctx.lineTo(e.x+35,y-12);
+   ctx.lineTo(e.x+40,y);
+
+   ctx.fill();
+
+  }
+
+  ctx.fillStyle="white";
+
+  ctx.fillRect(e.x+8,y+10,9,10);
+  ctx.fillRect(e.x+27,y+10,9,10);
+
+  ctx.fillStyle="black";
+
+  ctx.fillRect(e.x+12,y+13,4,5);
+  ctx.fillRect(e.x+30,y+13,4,5);
+
+  ctx.restore();
+
+ });
+
+}
+
+
+// ======================================
+// BOSS ZEICHNEN
+// ======================================
+
+function drawBoss(){
+
+ if(!bossMode||bossDefeated)return;
+
+ const current=stages[stage-1];
+
+ ctx.save();
+
+ ctx.shadowBlur=30;
+ ctx.shadowColor=current.color;
+
+ // Körper
+
+ ctx.fillStyle=
+  stage===1?"#650b32":
+  stage===2?"#8c2500":
+  "#07547b";
+
+ ctx.fillRect(
+  boss.x,
+  boss.y,
+  boss.w,
+  boss.h
+ );
+
+ // Gesicht
+
+ ctx.fillStyle=current.color;
+
+ ctx.fillRect(
+  boss.x+12,
+  boss.y+15,
+  80,65
+ );
+
+ // Augen
+
+ ctx.fillStyle=stage===2?"#ffff00":"#ffb347";
+
+ ctx.fillRect(boss.x+20,boss.y+30,22,18);
+ ctx.fillRect(boss.x+63,boss.y+30,22,18);
+
+ ctx.fillStyle="black";
+
+ ctx.fillRect(boss.x+28,boss.y+35,9,9);
+ ctx.fillRect(boss.x+70,boss.y+35,9,9);
+
+ // Mund
+
+ ctx.fillStyle="white";
+
+ ctx.fillRect(
+  boss.x+42,
+  boss.y+65,
+  25,7
+ );
+
+ // Flügel
+
+ ctx.fillStyle=current.color;
+
+ ctx.beginPath();
+
+ ctx.moveTo(boss.x+10,boss.y+15);
+ ctx.lineTo(boss.x-35,boss.y-25+Math.sin(frame/4)*10);
+ ctx.lineTo(boss.x+35,boss.y+25);
+
+ ctx.fill();
+
+ ctx.beginPath();
+
+ ctx.moveTo(boss.x+90,boss.y+15);
+ ctx.lineTo(boss.x+135,boss.y-25+Math.sin(frame/4)*10);
+ ctx.lineTo(boss.x+65,boss.y+25);
+
+ ctx.fill();
+
+ ctx.fillStyle="white";
+ ctx.font="bold 15px Arial";
+
+ ctx.fillText(
+  current.bossName,
+  boss.x-10,
+  boss.y-12
+ );
+
+ ctx.restore();
+
+}
+
+
+// ======================================
+// PROJEKTILE ZEICHNEN
+// ======================================
+
+function drawBullets(){
+
+ bullets.forEach(b=>{
+
+  ctx.fillStyle="#00ffff";
+
+  ctx.shadowBlur=12;
+  ctx.shadowColor="#00ffff";
+
+  ctx.beginPath();
+
+  ctx.arc(
+   b.x,
+   b.y,
+   b.r,
+   0,
+   Math.PI*2
+  );
+
+  ctx.fill();
+
+ });
+
+ enemyBullets.forEach(b=>{
+
+  ctx.fillStyle=stages[stage-1].color;
+
+  ctx.shadowBlur=15;
+  ctx.shadowColor=stages[stage-1].color;
+
+  ctx.beginPath();
+
+  ctx.arc(
+   b.x,
+   b.y,
+   b.r,
+   0,
+   Math.PI*2
+  );
+
+  ctx.fill();
+
+ });
+
+ ctx.shadowBlur=0;
+
+}
+
+
+// ======================================
+// PARTIKEL ZEICHNEN
+// ======================================
+
+function drawParticles(){
+
+ particles.forEach(p=>{
+
+  ctx.globalAlpha=p.life/35;
+
+  ctx.fillStyle=p.color;
+
+  ctx.fillRect(
+   p.x,
+   p.y,
+   5,5
+  );
+
+ });
+
+ ctx.globalAlpha=1;
+
+}
+
+
+// ======================================
+// BOSS REGENERATION
+// ======================================
+
+function regenerateBoss(){
+
+ if(!bossMode||bossDefeated)return;
+
+ bossHealCounter++;
+
+ const current=stages[stage-1];
+
+ if(bossHealCounter>=current.healSpeed){
+
+  bossHealCounter=0;
+
+  if(boss.hp<boss.maxHp){
+
+   boss.hp++;
+
+   $("bossNumber").textContent=boss.hp;
+
+   $("bossHealth").style.width=
+    (boss.hp/boss.maxHp*100)+"%";
+
+   $("message").textContent=
+    "💚 BOSS REGENERATION! +1 HP";
+
+   sound(450,.15,"sine",.05);
+
+  }
+
+ }
+
+}
+
+
+// ======================================
+// SPIELER SCHADEN
+// ======================================
+
+function hitPlayer(x,y){
+
+ if(invulnerable>0)return;
+
+ lives=Math.max(0,lives-1);
+
+ score=Math.max(0,score-20);
+
+ combo=0;
+
+ invulnerable=85;
+
+ addParticles(x,y,"#ff315e");
+
+ sound(100,.35,"sawtooth");
+
+ $("message").textContent=
+  "💥 GETROFFEN! -20 PUNKTE!";
+
+ updateStats();
+
+ if(lives<=0){
+
+  endGame(false);
+
+ }
+
+}
+
+
+// ======================================
+// STAGE WECHSEL
+// ======================================
+
+function nextStage(){
+
+ score+=250;
+
+ stage++;
+
+ if(stage>3){
+
+  score+=500;
+
+  bossDefeated=true;
+
+  updateStats();
+
+  endGame(true);
+
+  return;
+
+ }
+
+ const current=stages[stage-1];
+
+ boss.hp=current.hp;
+ boss.maxHp=current.hp;
+
+ boss.y=175;
+ boss.fire=0;
+
+ bossHealCounter=0;
+
+ bullets=[];
+ enemyBullets=[];
+
+ // Eine Belohnung: ein zusätzliches Leben
+
+ lives=Math.min(5,lives+1);
+
+ $("stageInfo").textContent=
+  "🔥 STAGE "+stage+" / 3 – "+current.name;
+
+ $("bossNumber").textContent=boss.hp;
+
+ $("bossHealth").style.width="100%";
+
+ $("message").textContent=
+  "🏆 BOSS BESIEGT! WILLKOMMEN IN "+current.name+"!";
+
+ addParticles(450,200,current.color);
+
+ sound(700,.4,"sawtooth");
+
+ updateStats();
+
+}
+
+
+// ======================================
+// BOSS UPDATE
+// ======================================
+
+function updateBoss(){
+
+ if(!bossMode||bossDefeated)return;
+
+ const current=stages[stage-1];
+
+ // Bewegung
+
+ boss.y=145+Math.sin(frame/38)*95;
+
+ // Regeneration
+
+ regenerateBoss();
+
+ // Boss feuert
+
+ boss.fire++;
+
+ if(boss.fire>65){
+
+  boss.fire=0;
+
+  enemyBullets.push({
+
+   x:boss.x,
+   y:boss.y+55,
+   r:11,
+   speed:current.enemySpeed
+
+  });
+
+  sound(160,.15,"sawtooth",.04);
+
+ }
+
+ // Automatisches Schießen
+
+ if(frame%38===0){
+  shoot();
+ }
+
+ // Spieler-Projektile
+
+ for(let i=bullets.length-1;i>=0;i--){
+
+  const b=bullets[i];
+
+  b.x+=b.speed;
+
+  if(
+   b.x>boss.x&&
+   b.x<boss.x+boss.w&&
+   b.y>boss.y&&
+   b.y<boss.y+boss.h
+  ){
+
+   bullets.splice(i,1);
+
+   boss.hp--;
+
+   addParticles(b.x,b.y,"#00ffff");
+
+   sound(850,.08);
+
+   $("bossNumber").textContent=boss.hp;
+
+   $("bossHealth").style.width=
+    (boss.hp/boss.maxHp*100)+"%";
+
+   if(boss.hp<=0){
+
+    addParticles(
+     boss.x+50,
+     boss.y+50,
+     "#ffdd33"
+    );
+
+    nextStage();
+
+    return;
+
+   }
+
+  }else if(b.x>950){
+
+   bullets.splice(i,1);
+
+  }
+
+ }
+
+ // Boss-Projektile
+
+ for(let i=enemyBullets.length-1;i>=0;i--){
+
+  const b=enemyBullets[i];
+
+  b.x-=b.speed;
+
+  const box={
+
+   x:b.x-b.r,
+   y:b.y-b.r,
+   w:b.r*2,
+   h:b.r*2
+
+  };
+
+  if(
+   collision(player,box)&&
+   invulnerable<=0
+  ){
+
+   enemyBullets.splice(i,1);
+
+   hitPlayer(b.x,b.y);
+
+  }else if(b.x<0){
+
+   enemyBullets.splice(i,1);
+
+  }
+
+ }
+
+}
+
+
+// ======================================
+// UPDATE SPIEL
+// ======================================
+
+function update(){
+
+ if(!running)return;
+
+ frame++;
+
+ if(invulnerable>0){
+  invulnerable--;
+ }
+
+ const settings={
+
+  easy:{speed:4.2,coin:85,enemy:190},
+  medium:{speed:5.2,coin:75,enemy:145},
+  hard:{speed:6.3,coin:65,enemy:110},
+  extreme:{speed:6.8,coin:60,enemy:100}
+
+ }[difficulty];
+
+ const speed=settings.speed+(90-time)*.035;
+
+ // Spieler Physik
+
+ player.vy+=.65;
+ player.y+=player.vy;
+
+ if(player.y+player.h>=ground){
+
+  player.y=ground-player.h;
+
+  player.vy=0;
+
+  player.jumping=false;
+
+ }
+
+ // Objekte erzeugen
+
+ if(frame%settings.coin===0){
+  createCoin();
+ }
+
+ if(frame%settings.enemy===0){
+  createEnemy();
+ }
+
+ // Münzen
+
+ for(let i=coins.length-1;i>=0;i--){
+
+  const c=coins[i];
+
+  c.x-=speed;
+
+  const box={
+
+   x:c.x-c.r,
+   y:c.y-c.r,
+   w:c.r*2,
+   h:c.r*2
+
+  };
+
+  if(collision(player,box)){
+
+   coins.splice(i,1);
+
+   combo++;
+
+   score+=c.points+(combo>=5?10:0);
+
+   addParticles(
+    c.x,
+    c.y,
+    c.bonus?"#00ffff":"#ffdd33"
+   );
+
+   sound(c.bonus?850:600,.2);
+
+   $("message").textContent=
+    c.bonus?"💎 MEGA BONUS! +25!":"✨ +"+c.points+" PUNKTE!";
+
+   updateStats();
+
+   if(!bossMode&&score>=250){
+
+    endGame(true);
+
+    return;
+
+   }
+
+  }
+
+ }
+
+ // Gegner
+
+ for(let i=enemies.length-1;i>=0;i--){
+
+  const e=enemies[i];
+
+  e.x-=speed;
+
+  const box={
+
+   x:e.x+5,
+   y:e.y+5+Math.sin(frame/7+e.bob)*5,
+   w:e.w-10,
+   h:e.h-10
+
+  };
+
+  if(
+   collision(player,box)&&
+   invulnerable<=0
+  ){
+
+   enemies.splice(i,1);
+
+   hitPlayer(e.x,e.y);
+
+   updateStats();
+
+  }
+
+ }
+
+ // Boss
+
+ updateBoss();
+
+ if(!running)return;
+
+ // Partikel bewegen
+
+ for(let i=particles.length-1;i>=0;i--){
+
+  const p=particles[i];
+
+  p.x+=p.vx;
+  p.y+=p.vy;
+
+  p.life--;
+
+  if(p.life<=0){
+   particles.splice(i,1);
+  }
+
+ }
+
+ coins=coins.filter(c=>c.x>-40);
+
+ enemies=enemies.filter(e=>e.x>-80);
+
+}
+
+
+// ======================================
+// ZEICHNEN
+// ======================================
+
+function draw(){
+
+ drawBackground();
+
+ drawCoins();
+
+ drawEnemies();
+
+ drawBoss();
+
+ drawBullets();
+
+ if(
+  invulnerable<=0||
+  Math.floor(frame/5)%2===0
+ ){
+
+  drawPlayer();
+
+ }
+
+ drawParticles();
+
+}
+
+
+// ======================================
+// GAME LOOP
+// ======================================
+
+function gameLoop(){
+
+ if(!running)return;
+
+ update();
+
+ draw();
+
+ if(running){
+
+  animationId=requestAnimationFrame(gameLoop);
+
+ }
+
+}
+
+
+// ======================================
+// GAME ENDE
+// ======================================
+
+function endGame(won){
+
+ running=false;
+
+ clearInterval(timer);
+
+ stopMusic();
+
+ cancelAnimationFrame(animationId);
+
+ if(won){
+
+  sound(523,.2);
+
+  setTimeout(()=>sound(659,.2),180);
+
+  setTimeout(()=>sound(784,.4),360);
+
+  if(bossMode){
+
+   $("message").textContent=
+    "👑 ALLE 3 BOSSE BESIEGT! DU BIST EINE LEGENDE!";
+
+  }else{
+
+   $("message").textContent=
+    "🏆 LEGENDÄR! 250 PUNKTE ERREICHT!";
+
+  }
+
+ }else{
+
+  sound(120,.5,"sawtooth");
+
+  $("message").textContent=
+   "💀 GAME OVER! VERSUCH ES NOCHMAL!";
+
+ }
+
+ draw();
+
+}
+
+
+// ======================================
+// SPIEL STARTEN
+// ======================================
+
+function startGame(){
+
+ initAudio();
+
+ cancelAnimationFrame(animationId);
+
+ clearInterval(timer);
+
+ stopMusic();
+
+ difficulty=$("difficulty").value;
+
+ score=0;
+ combo=0;
+ frame=0;
+
+ time=90;
+ lives=5;
+
+ invulnerable=0;
+
+ stage=1;
+
+ coins=[];
+ enemies=[];
+ particles=[];
+
+ bullets=[];
+ enemyBullets=[];
+
+ bossMode=difficulty==="extreme";
+
+ bossDefeated=false;
+
+ boss.hp=stages[0].hp;
+ boss.maxHp=stages[0].hp;
+
+ boss.y=175;
+ boss.fire=0;
+
+ bossHealCounter=0;
+
+ // Interface zurücksetzen
+
+ $("bossInfo").style.display=
+  bossMode?"block":"none";
+
+ $("bossBar").style.display=
+  bossMode?"block":"none";
+
+ $("stageInfo").style.display=
+  bossMode?"block":"none";
+
+ $("bossHeal").style.display=
+  bossMode?"block":"none";
+
+ $("stageInfo").textContent=
+  "🔥 STAGE 1 / 3 – NEON CITY";
+
+ $("bossNumber").textContent=boss.hp;
+
+ $("bossHealth").style.width="100%";
+
+ // Spieler zurücksetzen
+
+ player.y=ground-player.h;
+
+ player.vy=0;
+
+ player.jumping=false;
+
+ running=true;
+
+ updateStats();
+
+ $("message").textContent=
+  bossMode
+  ?"💀 STAGE 1! NEON CITY – BESIEGE DEN BOSS!"
+  :"🔥 SAMMLE 250 PUNKTE!";
+
+ sound(440,.15);
+
+ playMusic();
+
+ draw();
+
+ // Timer
+
+ timer=setInterval(()=>{
+
+  if(!running)return;
+
+  time--;
+
+  updateStats();
+
+  if(time<=0){
+
+   endGame(false);
+
+  }
+
+ },1000);
+
+ animationId=requestAnimationFrame(gameLoop);
+
+}
+
+
+// ======================================
+// STARTBILDSCHIRM ZEICHNEN
+// ======================================
+
+draw();
+
+</script>
+
+</body>
+</html>

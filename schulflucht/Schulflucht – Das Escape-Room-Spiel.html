@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Schulflucht – Das Escape-Room-Spiel</title>
+<meta name="claude:search" content="Ein 2D-Escape-Room-Spiel rund um die Schule mit vier Leveln: Klassenzimmer, Bibliothek, Chemielabor und Turnhalle. Man steuert einen Schüler mit Pfeiltasten oder Buttons, untersucht Objekte, löst Rätsel und findet Schlüssel. Pixelartiger Retro-Look, ähnlich klassischen Top-Down-Adventures.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3efe6;--fg:#1d2433;--card:#fff;--acc:#d9822b;--bd:#d6cfbf;--msg:#fff8e1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161a24;--fg:#eee9dd;--card:#222838;--acc:#f0a04b;--bd:#3a4258;--msg:#2c2a1e}}
+:root[data-theme="dark"]{--bg:#161a24;--fg:#eee9dd;--card:#222838;--acc:#f0a04b;--bd:#3a4258;--msg:#2c2a1e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center}
+#app{width:100%;max-width:760px;padding:12px}
+h1{font-size:1.3rem;margin:4px 0 8px}
+#hud{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:600;font-size:.95rem;margin-bottom:6px}
+canvas{width:100%;display:block;border:3px solid var(--fg);border-radius:8px;background:#000}
+#msg{background:var(--msg);border:2px solid var(--bd);border-radius:8px;padding:10px;margin:8px 0;min-height:3.4em;line-height:1.4}
+#near{font-size:.85rem;opacity:.8;min-height:1.2em}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+button{font:inherit;background:var(--card);color:var(--fg);border:2px solid var(--fg);border-radius:8px;padding:8px 14px;cursor:pointer}
+button.p{background:var(--acc);color:#1d1d1d;font-weight:700}
+#pad{display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:4px}
+#pad button{padding:0;font-size:1.3rem}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;padding:16px;z-index:5}
+.ov.on{display:flex}
+.box{background:var(--card);border:3px solid var(--fg);border-radius:12px;padding:18px;max-width:420px;width:100%;text-align:center}
+.box input{font:inherit;font-size:1.3rem;text-align:center;width:100%;padding:8px;margin:10px 0;border:2px solid var(--fg);border-radius:8px;background:var(--bg);color:var(--fg)}
+#err{color:#d33;min-height:1.2em;font-weight:600}
+</style>
+</head>
+<body>
+<div id="app">
+ <h1>🏫 Schulflucht</h1>
+ <div id="hud"><span id="lv"></span><span id="inv"></span><span id="tm"></span></div>
+ <canvas id="c" width="1440" height="960"></canvas>
+ <div id="near"></div>
+ <div id="msg"></div>
+ <div class="row">
+  <div id="pad">
+   <span></span><button data-d="up">▲</button><span></span>
+   <button data-d="left">◀</button><button class="p" id="act">✋</button><button data-d="right">▶</button>
+   <span></span><button data-d="down">▼</button><span></span>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+   <button id="hint">💡 Tipp</button>
+   <button id="rst">↺ Level neu</button>
+  </div>
+ </div>
+ <p style="font-size:.8rem;opacity:.7">Steuerung: Pfeiltasten oder WASD · E / Leertaste = Untersuchen</p>
+</div>
+
+<div class="ov" id="mo"><div class="box">
+ <h3 id="mt"></h3><div id="mq"></div>
+ <input id="mi" autocomplete="off"><div id="err"></div>
+ <button class="p" id="mok">OK</button> <button id="mcl">Abbrechen</button>
+</div></div>
+
+<div class="ov" id="end"><div class="box">
+ <h2>🎉 Geschafft!</h2>
+ <p id="et"></p>
+ <button class="p" onclick="location.reload()">Nochmal spielen</button>
+</div></div>
+
+<script>
+const $=s=>document.querySelector(s),cv=$('#c'),ctx=cv.getContext('2d'),T=48,W=15,H=10;
+let L=0,inv=[],fl={},px=1,py=1,modal=false,hi=0,t0=Date.now(),won=false;
+const say=m=>$('#msg').innerHTML=m;
+const give=i=>{if(!inv.includes(i))inv.push(i);upd();};
+const has=i=>inv.includes(i);
+function upd(){$('#lv').textContent='Level '+(L+1)+'/'+LV.length+': '+LV[L].name;$('#inv').textContent='Inventar: '+(inv.join(' ')||'–');}
+setInterval(()=>{if(!won){const s=Math.floor((Date.now()-t0)/1000);$('#tm').textContent='⏱ '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}},500);
+
+function ask(title,q,ans,ok){
+ modal=true;$('#mt').textContent=title;$('#mq').textContent=q;$('#err').textContent='';$('#mi').value='';
+ $('#mo').classList.add('on');setTimeout(()=>$('#mi').focus(),50);
+ const A=[].concat(ans).map(a=>a.toLowerCase());
+ $('#mok').onclick=()=>{const v=$('#mi').value.trim().toLowerCase();
+  if(A.includes(v)){close();ok();}else{$('#err').textContent='❌ Falsch, versuch es nochmal!';}};
+}
+function close(){modal=false;$('#mo').classList.remove('on');}
+$('#mcl').onclick=close;
+$('#mi').addEventListener('keydown',e=>{if(e.key==='Enter')$('#mok').click();if(e.key==='Escape')close();e.stopPropagation();});
+
+function next(){
+ if(L>=LV.length-1){won=true;const s=Math.floor((Date.now()-t0)/1000);
+  $('#et').textContent='Du hast alle 4 Räume gemeistert und bist aus der Schule entkommen! Zeit: '+Math.floor(s/60)+' Min '+(s%60)+' Sek.';
+  $('#end').classList.add('on');return;}
+ L++;load();
+}
+const door=(need,q,ans,x=14,y=4)=>({x,y,w:1,h:1,e:'🚪',n:'Tür',act(){
+ if(need&&!has(need))return say('🔒 Die Tür ist verschlossen. Dir fehlt: <b>'+need+'</b>');
+ if(q)return ask('🔢 Schloss',q,ans,()=>{say('🔓 Die Tür springt auf!');setTimeout(next,700);});
+ say('🔓 Die Tür öffnet sich!');setTimeout(next,700);}});
+const deco=(x,y,e,n,t,w=1,h=1)=>({x,y,w,h,e,n,act:()=>say(t)});
+const box=(x,y,w,e,n,c,fn)=>({x,y,w,h:1,e,n,box:c,act:fn});
+
+const LV=[
+{name:'Das Klassenzimmer',bg:['#c9b48a','#bfa97d'],start:[1,8],
+ intro:'⏰ Du bist nach dem Unterricht im Klassenzimmer eingeschlossen! Untersuche Dinge mit <b>E</b>. Finde den Schlüssel zur Tür.',
+ hints:['Schau dir die Tafel genau an.','Das Lehrerpult hat ein Zahlenschloss. Die Tafel-Aufgabe liefert den Code. Punkt vor Strich!'],
+ objs:()=>[
+  box(4,0,5,'8 × 7 − 6 = ?','Tafel','#1f3d2e',()=>say('An der Tafel steht: <b>„8 × 7 − 6 = ?“</b> – Hmm, das sieht nach einem Code aus …')),
+  deco(11,0,'🕗','Uhr','Die Uhr steht still auf 7:45. Typisch Montagmorgen.'),
+  deco(13,0,'🪟','Fenster','Die Fenster sind vergittert. Hier kommst du nicht raus.'),
+  {x:6,y:2,w:2,h:1,e:'🗄️',n:'Lehrerpult',act(){
+    if(fl.p)return say('Das Pult ist leer.');
+    ask('🔢 Pult-Schloss','Gib den 2-stelligen Code ein:','50',()=>{fl.p=1;give('🔑 Schlüssel');say('🔓 Im Pult liegt ein <b>Schlüssel</b>! Ab zur Tür.');});}},
+  deco(1,8,'🗑️','Mülleimer','Nur Papier und ein altes Pausenbrot 🥪. Igitt.'),
+  deco(11,6,'🎒','Schultasche','Im Heft steht: „Punkt vor Strich nicht vergessen!“'),
+  deco(3,4,'🪑','Tisch','Auf dem Tisch hat jemand „Mathe ist cool“ eingeritzt.',2,1),
+  deco(3,6,'🪑','Tisch','Leer. Nur Kaugummi unter der Tischplatte.',2,1),
+  deco(7,6,'🪑','Tisch','Ein Spickzettel … leider leer.',2,1),
+  door('🔑 Schlüssel')]},
+{name:'Die Bibliothek',bg:['#a58a68','#9a7f5e'],start:[1,8],
+ intro:'📚 Die Bibliothek! Leise sein und Hinweise sammeln. Die Tür hat ein Zahlenschloss und braucht außerdem einen Ausweis.',
+ hints:['Die Bibliothekarin weiß, in welcher Reihenfolge der Code zusammengesetzt wird.','Der Computer stellt ein Rätsel für den Ausweis. Die Antwort ist ein Wort im Plural.'],
+ objs:()=>[
+  box(1,0,3,'📕 Mathe','Regal Mathe','#7a2e2e',()=>say('Am Regal klebt eine Zahl: <b>3</b>')),
+  box(6,0,3,'📘 Deutsch','Regal Deutsch','#2e4a7a',()=>say('Am Regal klebt eine Zahl: <b>1</b>')),
+  box(11,0,3,'📗 Geschichte','Regal Geschichte','#2e6a3e',()=>say('Am Regal klebt eine Zahl: <b>4</b>')),
+  deco(7,5,'🧑‍🏫','Bibliothekarin','„Psst! Der Code ergibt sich aus den Regalen – <b>von links nach rechts</b>: Mathe, Deutsch, Geschichte.“'),
+  {x:2,y:6,w:1,h:1,e:'💻',n:'Computer',act(){
+    if(has('🪪 Ausweis'))return say('Du hast den Ausweis schon.');
+    ask('💻 Rätsel','Je mehr du davon nimmst, desto mehr lässt du hinter dir. Was ist es?',['schritte','die schritte','fußspuren','spuren'],()=>{give('🪪 Ausweis');say('✅ Der Drucker spuckt einen <b>Bibliotheksausweis</b> aus!');});}},
+  deco(10,6,'📖','Lesetisch','Ein aufgeschlagenes Buch: „Wissen ist Macht.“',2,1),
+  deco(4,3,'🪴','Pflanze','Eine Pflanze. Sie sieht durstig aus.'),
+  door('🪪 Ausweis','Code (3 Ziffern: Mathe, Deutsch, Geschichte):','314')]},
+{name:'Das Chemielabor',bg:['#9fb7bd','#95aeb5'],start:[1,8],
+ intro:'🧪 Chemielabor! Ohne Schutzbrille nichts anfassen. Der Tresor enthält den Schlüssel.',
+ hints:['Im Schrank liegt etwas Wichtiges zum Schutz der Augen.','Poster: C=6, H=1, O=8. Reihenfolge laut Notizzettel: Kohlenstoff, Wasserstoff, Sauerstoff.'],
+ objs:()=>[
+  box(5,0,5,'⚛️ H=1 · C=6 · N=7 · O=8','Periodensystem','#3b3b66',()=>say('Das Periodensystem zeigt die Ordnungszahlen: <b>H = 1, C = 6, N = 7, O = 8</b>.')),
+  {x:2,y:2,w:1,h:1,e:'🗄️',n:'Chemikalienschrank',act(){
+    if(has('🥽 Brille'))return say('Der Schrank ist leer.');
+    give('🥽 Brille');say('Du findest eine <b>Schutzbrille</b> und setzt sie auf. Sicher ist sicher!');}},
+  deco(11,3,'📝','Notizzettel','„Sicherheitscode = Ordnungszahlen von <b>Kohlenstoff, Wasserstoff, Sauerstoff</b> – in dieser Reihenfolge.“'),
+  {x:12,y:7,w:1,h:1,e:'🔐',n:'Tresor',act(){
+    if(!has('🥽 Brille'))return say('⚠️ Ohne Schutzbrille darfst du hier nichts anfassen!');
+    if(has('🔑 Labor-Schlüssel'))return say('Der Tresor ist leer.');
+    ask('🔐 Tresor','3-stelliger Code:','618',()=>{give('🔑 Labor-Schlüssel');say('🔓 Im Tresor liegt der <b>Labor-Schlüssel</b>!');});}},
+  deco(4,5,'🧪','Reagenzgläser','Bunte Flüssigkeiten. Besser nicht trinken!',3,1),
+  deco(8,6,'🔬','Mikroskop','Du siehst … ein Haar. Dein eigenes.'),
+  deco(1,6,'🧯','Feuerlöscher','Der Feuerlöscher ist geprüft. Beruhigend.'),
+  door('🔑 Labor-Schlüssel')]},
+{name:'Turnhalle & Schultor',bg:['#d1a35a','#c79a52'],start:[1,8],
+ intro:'🏀 Die Turnhalle! Der Hausmeister kann dir das Schultor aufschließen, wenn du ihm hilfst.',
+ hints:['Der Hausmeister braucht zwei Dinge. Eines liegt im Spind, das andere im Ballwagen.','Das Tor hat eine Zahlenfolge: Jede Zahl ist das Doppelte der vorherigen.'],
+ objs:()=>[
+  box(3,0,3,'🥅 Tor','Handballtor','#555',()=>say('Ein Handballtor. Du schießt – knapp daneben!')),
+  {x:10,y:2,w:1,h:1,e:'🚪',n:'Spind',act(){
+    if(has('🔦 Taschenlampe'))return say('Der Spind ist leer.');
+    give('🔦 Taschenlampe');say('Im Spind liegt eine <b>Taschenlampe</b>. Sie hat aber keine Batterien.');}},
+  {x:3,y:6,w:1,h:1,e:'🏀',n:'Ballwagen',act(){
+    if(has('🔋 Batterien'))return say('Nur noch Bälle hier.');
+    give('🔋 Batterien');say('Unter den Bällen liegen <b>Batterien</b>!');}},
+  {x:7,y:4,w:1,h:1,e:'🧑‍🔧',n:'Hausmeister',act(){
+    if(has('🗝️ Torschlüssel'))return say('„Viel Glück da draußen!“');
+    if(has('🔦 Taschenlampe')&&has('🔋 Batterien')){give('🗝️ Torschlüssel');say('„Perfekt, meine Taschenlampe läuft wieder! Hier ist der <b>Torschlüssel</b>.“');}
+    else say('„Meine Taschenlampe ist weg und Batterien habe ich auch keine. Bring mir beides, dann schließe ich dir auf!“');}},
+  deco(11,7,'🤸','Turnmatte','Weich. Du hüpfst kurz drauf.',2,1),
+  deco(1,2,'🥇','Pokal','„Bundesjugendspiele – 1. Platz“. Nicht deiner.'),
+  door('🗝️ Torschlüssel','Letzte Hürde! 2, 4, 8, 16, … Welche Zahl kommt als Nächstes?','32')]}
+];
+
+let objs=[];
+function load(){
+ const lv=LV[L];objs=lv.objs();[px,py]=lv.start;rx=px;ry=py;inv=[];fl={};hi=0;upd();say(lv.intro);
+}
+const solid=(x,y)=>objs.some(o=>x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h);
+function move(dx,dy){
+ if(modal||won)return;const x=px+dx,y=py+dy;
+ if(x<0||y<0||x>=W||y>=H||solid(x,y))return;px=x;py=y;mv=Date.now();
+}
+function nearObj(){
+ let best=null,bd=9;
+ for(const o of objs){
+  const dx=Math.max(o.x-px,0,px-(o.x+o.w-1)),dy=Math.max(o.y-py,0,py-(o.y+o.h-1)),d=dx+dy;
+  if(d<=1&&d<bd){bd=d;best=o;}
+ }return best;
+}
+function act(){if(modal||won)return;const o=nearObj();if(o)o.act();else say('Hier gibt es nichts zu untersuchen. Geh näher an ein Objekt heran.');}
+
+let mv=0,rx=1,ry=8;const fc=[],D={};
+const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h)};
+const RR=(x,y,w,h,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()};
+const EL=(x,y,a,b,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,7);ctx.fill()};
+const GR=(y,h,a,b)=>{const g=ctx.createLinearGradient(0,y,0,y+h);g.addColorStop(0,a);g.addColorStop(1,b);return g};
+const sh=(X,Y,w,h)=>EL(X+w/2,Y+h-3,w/2-2,5,'rgba(0,0,0,.3)');
+const TX=(t,x,y,s,c,b)=>{ctx.fillStyle=c;ctx.font=(b?'bold ':'')+s+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y)};
+function rnd(s){return()=>(s=s*16807%2147483647)/2147483647}
+const WALL=['#e6dfc4','#5e4130','#cfe2e6','#e4d8b6'];
+function mkFloor(i){
+ const c=document.createElement('canvas');c.width=1440;c.height=960;const g=c.getContext('2d');g.scale(2,2);const r=rnd(i*97+13);
+ if(i==2){for(let y=0;y<480;y+=24)for(let x=0;x<720;x+=24){g.fillStyle='hsl(190,22%,'+(84+r()*5)+'%)';g.fillRect(x,y,24,24);g.fillStyle='rgba(255,255,255,.5)';g.fillRect(x,y,24,1.5);g.fillRect(x,y,1.5,24);g.fillStyle='rgba(60,90,100,.35)';g.fillRect(x+22.5,y,1.5,24);g.fillRect(x,y+22.5,24,1.5)}}
+ else{const hs=[[32,42,58],[24,38,36],0,[34,62,62]][i];
+  for(let y=0;y<480;y+=16){let x=-r()*90;while(x<720){const len=60+r()*70;g.fillStyle='hsl('+hs[0]+','+hs[1]+'%,'+(hs[2]+(r()-.5)*9)+'%)';g.fillRect(x,y,len,16);g.strokeStyle='rgba(0,0,0,.22)';g.lineWidth=1;g.strokeRect(x+.5,y+.5,len,16);g.strokeStyle='rgba(0,0,0,.07)';for(let k=0;k<3;k++){g.beginPath();g.moveTo(x+2,y+3+k*5);g.lineTo(x+len-2,y+4+k*5+r()*2);g.stroke()}x+=len}}}
+ if(i==1){g.fillStyle='#7a2630';g.beginPath();g.roundRect(150,190,330,130,10);g.fill();g.strokeStyle='#d9b45a';g.lineWidth=3;g.strokeRect(162,202,306,106);g.strokeStyle='rgba(217,180,90,.5)';g.lineWidth=1;g.strokeRect(170,210,290,90)}
+ if(i==3){g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=3;g.strokeRect(24,72,672,384);g.beginPath();g.moveTo(360,72);g.lineTo(360,456);g.stroke();g.beginPath();g.arc(360,264,50,0,7);g.stroke()}
+ g.fillStyle=WALL[i];g.fillRect(0,0,720,T);
+ if(i==1){g.fillStyle='rgba(0,0,0,.18)';for(let x=0;x<720;x+=24)g.fillRect(x,0,2,T)}
+ let q=g.createLinearGradient(0,0,0,T);q.addColorStop(0,'rgba(0,0,0,.2)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,720,T);
+ g.fillStyle='rgba(0,0,0,.35)';g.fillRect(0,T-6,720,6);
+ q=g.createLinearGradient(0,T,0,T+14);q.addColorStop(0,'rgba(0,0,0,.3)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,T,720,14);
+ return c}
+function person(X,Y,c,m){
+ const cx=X+24,fy=Y+44,b=m?Math.sin(Date.now()/80)*3:0;
+ EL(cx,fy,13,4,'rgba(0,0,0,.3)');
+ R(cx-7,fy-14,6,14-Math.max(b,0),c.p);R(cx+1,fy-14,6,14-Math.max(-b,0),c.p);
+ RR(cx-10,fy-31,20,19,5,c.t);R(cx-14,fy-30,4,14,c.t);R(cx+10,fy-30,4,14,c.t);EL(cx-12,fy-15,2.5,2.5,c.s);EL(cx+12,fy-15,2.5,2.5,c.s);
+ EL(cx,fy-40,9,10,c.s);ctx.fillStyle=c.h;ctx.beginPath();ctx.arc(cx,fy-41,9.5,Math.PI,0);ctx.fill();
+ EL(cx-3.5,fy-39,1.3,1.6,'#222');EL(cx+3.5,fy-39,1.3,1.6,'#222');
+ if(c.x)c.x(cx,fy)}
+D['Tafel']=(X,Y,w,h,o)=>{RR(X+2,Y+3,w-4,h-8,3,'#6b4a2a');RR(X+7,Y+8,w-14,h-18,2,GR(Y+8,h-18,'#2f5a46','#1d3a2c'));R(X+6,Y+h-9,w-12,4,'#8a6a40');TX(o.e,X+w/2,Y+h/2-4,20,'rgba(255,255,255,.88)',1);R(X+w-30,Y+h-12,8,3,'#eee')};
+D['Uhr']=(X,Y)=>{const x=X+24,y=Y+24;EL(x,y,15,15,'#444');EL(x,y,12.5,12.5,'#fafafa');ctx.strokeStyle='#222';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-10,y);ctx.moveTo(x,y);ctx.lineTo(x-5,y+6);ctx.stroke()};
+D['Fenster']=(X,Y)=>{RR(X+5,Y+4,38,38,2,'#f4f4f0');RR(X+8,Y+7,32,32,1,GR(Y+7,32,'#8fd0f5','#d8f0ff'));R(X+23,Y+7,2,32,'#f4f4f0');R(X+8,Y+22,32,2,'#f4f4f0');ctx.strokeStyle='#555';ctx.lineWidth=1.5;for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(X+13+i*7.5,Y+7);ctx.lineTo(X+13+i*7.5,Y+39);ctx.stroke()}};
+D['Lehrerpult']=(X,Y,w,h)=>{sh(X,Y,w,h);RR(X+3,Y+6,w-6,h-8,3,'#7a5230');RR(X+3,Y+6,w-6,10,3,'#a77a4a');for(let i=0;i<2;i++){RR(X+10+i*(w/2-6),Y+20,w/2-14,18,2,'#6a4426');R(X+w/4-4+i*(w/2-6),Y+27,8,3,'#d8c070')}};
+D['Mülleimer']=(X,Y)=>{sh(X,Y,48,48);RR(X+12,Y+14,24,28,3,GR(Y+14,28,'#8a949c','#5d676f'));RR(X+10,Y+10,28,6,2,'#a3adb5');for(let i=0;i<3;i++)R(X+17+i*6,Y+19,2,19,'rgba(0,0,0,.2)');R(X+16,Y+6,10,6,'#f0f0ea')};
+D['Schultasche']=(X,Y)=>{sh(X,Y,48,48);RR(X+12,Y+10,24,32,7,GR(Y+10,32,'#d9622b','#a8431a'));RR(X+15,Y+25,18,12,3,'#8e3512');R(X+22,Y+12,4,3,'#333');R(X+17,Y+27,14,1.5,'#e8a070')};
+D['Tisch']=(X,Y,w,h)=>{sh(X,Y,w,h);for(let i=0;i<w/T;i++){const x=X+i*T;RR(x+9,Y+32,30,10,3,'#4d5a6a');R(x+11,Y+16,3,26,'#333');R(x+34,Y+16,3,26,'#333')}RR(X+3,Y+10,w-6,20,3,GR(Y+10,20,'#d1a468','#b98a4c'));R(X+3,Y+27,w-6,3,'#7d5a2c');R(X+12,Y+14,18,12,'#f6f6f0');R(X+14,Y+17,12,1.5,'#99a');R(X+14,Y+20,10,1.5,'#99a');RR(X+w-24,Y+14,12,12,1,'#4a7fb8')};
+D['Tür']=(X,Y,w,h)=>{R(X+3,Y+1,w-6,h-1,'#4a3220');RR(X+7,Y+4,w-14,h-5,2,GR(Y+4,h,'#9a6a3c','#7a5128'));R(X+11,Y+9,w-22,14,'rgba(0,0,0,.18)');R(X+11,Y+27,w-22,13,'rgba(0,0,0,.18)');EL(X+w-14,Y+26,3,3,'#e8c25a')};
+D['Regal']=(X,Y,w,h,o)=>{RR(X+1,Y+1,w-2,h-2,3,'#4a3322');const r=rnd(X+7),cs=['#b33','#36a','#2a7','#c93','#639','#d66','#367'];for(let k=0;k<2;k++){let x=X+5;const yy=Y+5+k*20;while(x<X+w-9){const bw=4+r()*4,bh=12+r()*5;R(x,yy+16-bh,bw,bh,cs[(r()*7)|0]);x+=bw+.8}R(X+3,yy+16,w-6,3,'#7a5638')}RR(X+w/2-26,Y+h-14,52,12,3,'#f3e9c7');TX(o.n.slice(6),X+w/2,Y+h-8,10,'#333',1)};
+D['Bibliothekarin']=(X,Y,w,h,o)=>person(X,Y,{s:'#f1c9a0',h:'#999',t:'#7a3b8a',p:'#3a2a4a',x:(cx,fy)=>{EL(cx,fy-51,4,4,'#999');ctx.strokeStyle='#222';ctx.lineWidth=1;ctx.strokeRect(cx-7,fy-42,6,4);ctx.strokeRect(cx+1,fy-42,6,4)}});
+D['Computer']=(X,Y)=>{sh(X,Y,48,48);RR(X+4,Y+26,40,14,2,'#8a6a40');RR(X+9,Y+6,30,22,2,'#2b2f36');RR(X+11,Y+8,26,17,1,GR(Y+8,17,'#4fa8ff','#1d5fb5'));R(X+21,Y+28,6,4,'#444');RR(X+12,Y+33,24,5,1,'#ccd');R(X-4,Y+20,56,28,'rgba(120,190,255,.12)')};
+D['Lesetisch']=(X,Y,w,h)=>{sh(X,Y,w,h);RR(X+3,Y+10,w-6,26,3,GR(Y+10,26,'#8a5a32','#6d4524'));R(X+6,Y+36,4,8,'#4a2f18');R(X+w-10,Y+36,4,8,'#4a2f18');RR(X+22,Y+14,22,14,2,'#f8f4e6');R(X+33,Y+14,1.5,14,'#bbb');R(X+25,Y+18,6,1,'#999');R(X+36,Y+18,6,1,'#999');RR(X+w-24,Y+6,10,6,2,'#2a7a4a');R(X+w-20,Y+12,2,8,'#444')};
+D['Pflanze']=(X,Y)=>{sh(X,Y,48,48);RR(X+14,Y+30,20,14,3,'#a8573a');for(let a=-2;a<3;a++){ctx.fillStyle=a%2?'#2f8a3d':'#3da64d';ctx.beginPath();ctx.ellipse(X+24+a*7,Y+22-Math.abs(a)*3,5,13,a*.35,0,7);ctx.fill()}};
+D['Periodensystem']=(X,Y,w,h)=>{RR(X+2,Y+2,w-4,h-10,2,'#f4f2e8');const c=['#e87','#8cd','#9d8','#fc6','#c9e'];for(let i=0;i<14;i++)for(let j=0;j<3;j++)R(X+6+i*(w-12)/14,Y+6+j*10,(w-12)/14-1,9,c[(i*3+j*2)%5])};
+D['Chemikalienschrank']=(X,Y)=>{sh(X,Y,48,48);RR(X+6,Y+2,36,44,2,'#8fa3ad');RR(X+9,Y+5,30,38,1,'#c8dde6');R(X+23.5,Y+5,1.5,38,'#7c8f99');for(let k=0;k<3;k++){R(X+9,Y+16+k*12,30,1.5,'#6d808a');EL(X+15,Y+12+k*12,2.5,4,'#e55');EL(X+22,Y+12+k*12,2.5,4,'#5b5');EL(X+30,Y+12+k*12,2.5,4,'#58e')}};
+D['Notizzettel']=(X,Y)=>{sh(X,Y,48,48);R(X+22,Y+36,4,9,'#555');RR(X+8,Y+4,32,32,2,'#7a5638');RR(X+11,Y+7,26,26,1,'#c9985a');RR(X+16,Y+11,16,18,1,'#fff59a');R(X+18,Y+16,12,1.5,'#a96');R(X+18,Y+20,10,1.5,'#a96');R(X+18,Y+24,12,1.5,'#a96');EL(X+24,Y+11,2.5,2.5,'#d33')};
+D['Tresor']=(X,Y)=>{sh(X,Y,48,48);RR(X+6,Y+6,36,38,3,GR(Y+6,38,'#6f7780','#454c54'));RR(X+10,Y+10,28,30,2,'#59616a');EL(X+24,Y+25,8,8,'#2d3238');EL(X+24,Y+25,5,5,'#aab');R(X+23,Y+19,2,6,'#c33');R(X+11,Y+30,3,6,'#999')};
+D['Reagenzgläser']=(X,Y,w,h)=>{sh(X,Y,w,h);RR(X+2,Y+20,w-4,22,3,'#d9dfe2');R(X+2,Y+34,w-4,8,'#8d979c');const c=['#e55','#5c5','#58f','#fc3','#c5e'];for(let i=0;i<6;i++){const x=X+14+i*(w-28)/5;RR(x-3,Y+6,6,22,3,'rgba(220,240,255,.85)');RR(x-2.2,Y+14+i%2*4,4.4,13-i%2*4,2,c[i%5])}};
+D['Mikroskop']=(X,Y)=>{sh(X,Y,48,48);RR(X+12,Y+38,24,5,2,'#333');ctx.strokeStyle='#2b2f36';ctx.lineWidth=5;ctx.beginPath();ctx.arc(X+26,Y+26,11,-1.2,1.6);ctx.stroke();ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(X+16,Y+10);ctx.lineTo(X+26,Y+22);ctx.stroke();R(X+18,Y+30,14,3,'#888')};
+D['Feuerlöscher']=(X,Y)=>{sh(X,Y,48,48);RR(X+17,Y+14,14,28,5,GR(Y+14,28,'#e33','#a11'));R(X+20,Y+8,8,6,'#222');R(X+28,Y+10,6,2,'#222');R(X+17,Y+24,14,5,'#fff')};
+D['Handballtor']=(X,Y,w,h)=>{RR(X+6,Y+5,w-12,h-5,0,'#394150');ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1;for(let i=X+8;i<X+w-6;i+=6){ctx.beginPath();ctx.moveTo(i,Y+6);ctx.lineTo(i,Y+h-4);ctx.stroke()}for(let j=Y+10;j<Y+h-4;j+=6){ctx.beginPath();ctx.moveTo(X+6,j);ctx.lineTo(X+w-6,j);ctx.stroke()}ctx.strokeStyle='#f2f2f2';ctx.lineWidth=5;ctx.strokeRect(X+6,Y+5,w-12,h-5)};
+D['Spind']=(X,Y)=>{sh(X,Y,48,48);RR(X+9,Y+2,30,44,2,GR(Y+2,44,'#5b8fc9','#3d6a9c'));R(X+23.5,Y+3,1.2,42,'#2b4a70');for(let k=0;k<3;k++){R(X+13,Y+7+k*3,8,1.2,'#1d3552');R(X+27,Y+7+k*3,8,1.2,'#1d3552')}EL(X+20,Y+28,1.8,1.8,'#ddd');EL(X+28,Y+28,1.8,1.8,'#ddd')};
+D['Ballwagen']=(X,Y)=>{sh(X,Y,48,48);R(X+8,Y+22,32,3,'#555');R(X+10,Y+22,2,16,'#666');R(X+36,Y+22,2,16,'#666');R(X+9,Y+36,30,2,'#666');EL(X+13,Y+42,3,3,'#222');EL(X+35,Y+42,3,3,'#222');['#e8742a','#d33','#2a6fd1','#e8742a'].forEach((k,i)=>{const x=X+14+i*7,y=Y+17+(i%2)*2;EL(x,y,6.5,6.5,k);ctx.strokeStyle='rgba(0,0,0,.4)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(x,y,6.5,.5,2.6);ctx.stroke()})};
+D['Hausmeister']=(X,Y)=>person(X,Y,{s:'#e0b48a',h:'#555',t:'#2c5aa0',p:'#244b88',x:(cx,fy)=>{RR(cx-10,fy-51,20,6,2,'#c33');R(cx-3,fy-28,6,6,'#f0c040')}});
+D['Turnmatte']=(X,Y,w,h)=>{sh(X,Y,w,h);RR(X+2,Y+16,w-4,26,6,GR(Y+16,26,'#4b8be0','#2f63b0'));ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.5;ctx.strokeRect(X+7,Y+21,w-14,16);R(X+w/2-1,Y+21,2,16,'rgba(255,255,255,.35)')};
+D['Pokal']=(X,Y)=>{sh(X,Y,48,48);RR(X+10,Y+34,28,8,2,'#6b4a2a');R(X+21,Y+28,6,7,'#d4a017');ctx.fillStyle=GR(Y+10,20,'#ffe27a','#c9971a');ctx.beginPath();ctx.moveTo(X+13,Y+10);ctx.lineTo(X+35,Y+10);ctx.quadraticCurveTo(X+34,Y+28,X+24,Y+28);ctx.quadraticCurveTo(X+14,Y+28,X+13,Y+10);ctx.fill();ctx.strokeStyle='#d4a017';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X+12,Y+15,5,1.6,4.7);ctx.stroke();ctx.beginPath();ctx.arc(X+36,Y+15,5,4.7,1.6);ctx.stroke()};
+function drawObj(o,hot){
+ const X=o.x*T,Y=o.y*T,w=o.w*T,h=o.h*T;(D[o.n]||D[o.n.split(' ')[0]]||((x,y)=>TX(o.e,x+24,y+24,34)))(X,Y,w,h,o);
+ if(hot){const p=Math.sin(Date.now()/200)*.5+.5,by=Y<24?Y+h+2:Y-18;ctx.save();ctx.strokeStyle='rgba(255,215,64,'+(.6+.4*p)+')';ctx.lineWidth=2.5;ctx.shadowColor='#ffd23f';ctx.shadowBlur=12;ctx.setLineDash([6,4]);ctx.strokeRect(X+1,Y+1,w-2,h-2);ctx.restore();RR(X+w/2-9,by-p*3,18,16,4,'#ffd23f');TX('E',X+w/2,by+8-p*3,12,'#222',1)}}
+function draw(){
+ ctx.setTransform(2,0,0,2,0,0);
+ rx+=(px-rx)*.3;ry+=(py-ry)*.3;
+ if(!fc[L])fc[L]=mkFloor(L);
+ ctx.drawImage(fc[L],0,0,720,480);
+ const n=nearObj(),m=Date.now()-mv<260||Math.abs(px-rx)+Math.abs(py-ry)>.05;
+ const list=objs.map(o=>({y:o.y+o.h,f:()=>drawObj(o,o===n)}));
+ list.push({y:ry+1,f:()=>person(rx*T,ry*T,{s:'#f1c9a0',h:'#4a2c14',t:'#3a6fb5',p:'#2f3a52',x:(cx,fy)=>{R(cx-8,fy-30,3,13,'#b5541e');R(cx+5,fy-30,3,13,'#b5541e')}},m)});
+ list.sort((a,b)=>a.y-b.y).forEach(i=>i.f());
+ if(L==0){ctx.fillStyle='rgba(255,240,190,.13)';ctx.beginPath();ctx.moveTo(13*T,T);ctx.lineTo(14*T,T);ctx.lineTo(10*T,H*T);ctx.lineTo(5*T,H*T);ctx.fill()}
+ const v=ctx.createRadialGradient(360,250,160,360,250,440);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.4)');ctx.fillStyle=v;ctx.fillRect(0,0,720,480);
+ $('#near').textContent=n?'✋ Untersuchen: '+n.n:'';
+ requestAnimationFrame(draw)}
+function drawOld(){
+ const lv=LV[L];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){ctx.fillStyle=lv.bg[(x+y)%2];ctx.fillRect(x*T,y*T,T,T);}
+ const n=nearObj();
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const o of objs){
+  const X=o.x*T,Y=o.y*T,w=o.w*T,h=o.h*T;
+  if(o.box){ctx.fillStyle=o.box;ctx.fillRect(X+2,Y+2,w-4,h-4);ctx.fillStyle='#fff';ctx.font='bold 15px system-ui';ctx.fillText(o.e,X+w/2,Y+h/2);}
+  else{ctx.font='34px serif';
+   for(let i=0;i<o.w;i++)for(let j=0;j<o.h;j++)ctx.fillText(o.e,X+i*T+T/2,Y+j*T+T/2+2);}
+  if(o===n){ctx.strokeStyle='#ffd23f';ctx.lineWidth=3;ctx.strokeRect(X+1,Y+1,w-2,h-2);}
+ }
+ ctx.font='36px serif';ctx.fillText('🧑‍🎓',px*T+T/2,py*T+T/2+2);
+ $('#near').textContent=n?'✋ Untersuchen: '+n.n:'';
+ requestAnimationFrame(draw);
+}
+
+const keys={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]};
+addEventListener('keydown',e=>{
+ if(modal)return;const k=keys[e.key]||keys[e.key.toLowerCase()];
+ if(k){e.preventDefault();move(...k);}
+ else if(['e','E',' ','Enter'].includes(e.key)){e.preventDefault();act();}
+});
+const dirs={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+document.querySelectorAll('[data-d]').forEach(b=>{
+ let iv;const go=()=>move(...dirs[b.dataset.d]);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();go();iv=setInterval(go,160);});
+ ['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>clearInterval(iv)));
+});
+$('#act').onclick=act;
+$('#hint').onclick=()=>{const h=LV[L].hints;say('💡 '+h[Math.min(hi++,h.length-1)]);};
+$('#rst').onclick=()=>{if(!modal)load();};
+cv.addEventListener('click',e=>{
+ if(modal||won)return;const r=cv.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*W),y=Math.floor((e.clientY-r.top)/r.height*H);
+ const o=objs.find(o=>x>=o.x&&x<o.x+o.w&&y>=o.y&&y<o.y+o.h);
+ if(o){const n=nearObj();if(n===o)o.act();else say('Geh näher an <b>'+o.n+'</b> heran.');}
+});
+load();draw();
+</script>
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101416">
+  <title>Zombie Survival – HTL Wolfsberg</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <canvas id="gameCanvas" aria-label="Zombie Survival Spielfeld"></canvas>
+
+    <section id="mainMenu" class="screen">
+      <div class="panel title-panel">
+        <p class="eyebrow">HTL WOLFSBERG PRESENTS</p>
+        <h1>ZOMBIE <span>SURVIVAL</span></h1>
+        <p class="subtitle">Eine Stadt. Unendliche Wellen. Wie lange überlebst du?</p>
+        <div class="menu-buttons">
+          <button id="startBtn" class="primary">Spiel starten</button>
+          <button id="armoryBtn">Waffenlager <span class="coin-inline">●</span></button>
+          <button id="scoresBtn">High Scores</button>
+          <button id="settingsBtn">Einstellungen</button>
+          <button id="helpBtn">Spielanleitung</button>
+        </div>
+        <p class="small-note">WASD bewegen · Maus zielen · Linksklick schießen · R nachladen · ESC Pause</p>
+      </div>
+    </section>
+
+    <section id="armoryScreen" class="screen hidden">
+      <div class="panel wide-panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">AUSRÜSTUNG</p><h2>WAFFENLAGER</h2></div>
+          <div class="wallet">● <span id="menuCoins">0</span> Coins</div>
+        </div>
+        <p class="muted">Verdiene Coins durch Kills. Kaufe Waffen und verbessere Schaden, Magazin und Feuerrate.</p>
+        <div id="weaponList" class="weapon-grid"></div>
+        <div class="panel-actions"><button id="armoryBackBtn">Zurück</button></div>
+      </div>
+    </section>
+
+    <section id="scoresScreen" class="screen hidden">
+      <div class="panel">
+        <p class="eyebrow">RUHM UND EHRE</p><h2>HIGH SCORES</h2>
+        <div id="scoresList" class="scores-list"></div>
+        <button id="scoresBackBtn">Zurück</button>
+      </div>
+    </section>
+
+    <section id="settingsScreen" class="screen hidden">
+      <div class="panel">
+        <p class="eyebrow">ANPASSEN</p><h2>EINSTELLUNGEN</h2>
+        <label class="setting-row">Soundeffekte <input id="soundToggle" type="checkbox" checked></label>
+        <label class="setting-row">Bildschirm-Shake <input id="shakeToggle" type="checkbox" checked></label>
+        <p class="muted">Die Einstellungen gelten für diese Browser-Sitzung.</p>
+        <button id="settingsBackBtn">Zurück</button>
+      </div>
+    </section>
+
+    <section id="helpScreen" class="screen hidden">
+      <div class="panel">
+        <p class="eyebrow">ÜBERLEBENS-HANDBUCH</p><h2>SPIELANLEITUNG</h2>
+        <div class="instructions">
+          <p><b>WASD</b> – bewegen &nbsp; <b>Maus</b> – zielen</p>
+          <p><b>Linksklick</b> – schießen &nbsp; <b>R</b> – nachladen</p>
+          <p><b>1–5</b> – Waffen wechseln &nbsp; <b>ESC</b> – Pause</p>
+          <p>Besiege Zombies, sammle Coins und überlebe möglichst viele Wellen. Zwischen den Runden kannst du im Waffenlager neue Waffen kaufen und deine Ausrüstung verbessern.</p>
+          <p><b>Power-ups:</b> Medikit (Leben), Munition, Speed-Boost und Rapid Fire.</p>
+        </div>
+        <button id="helpBackBtn">Zurück</button>
+      </div>
+    </section>
+
+    <section id="pauseScreen" class="screen hidden">
+      <div class="panel">
+        <p class="eyebrow">KURZE VERSCHNAUFPAUSE</p><h2>PAUSE</h2>
+        <button id="resumeBtn" class="primary">Weiter spielen</button>
+        <button id="pauseArmoryBtn">Waffenlager</button>
+        <button id="pauseMenuBtn">Hauptmenü</button>
+      </div>
+    </section>
+
+    <section id="gameOverScreen" class="screen hidden">
+      <div class="panel">
+        <p class="eyebrow">MISSION BEENDET</p><h2 class="danger-title">GAME OVER</h2>
+        <div class="result-grid">
+          <div><strong id="finalScore">0</strong><span>Punkte</span></div>
+          <div><strong id="finalKills">0</strong><span>Kills</span></div>
+          <div><strong id="finalTime">00:00</strong><span>Überlebt</span></div>
+          <div><strong id="finalCoins">0</strong><span>Coins verdient</span></div>
+        </div>
+        <label class="name-label" for="playerName">Dein Name für die Highscore-Liste</label>
+        <input id="playerName" maxlength="16" placeholder="Spielername" autocomplete="off">
+        <button id="saveScoreBtn" class="primary">Ergebnis speichern</button>
+        <p id="saveMessage" class="muted"></p>
+        <button id="restartBtn">Nochmal spielen</button>
+        <button id="gameOverMenuBtn">Hauptmenü</button>
+      </div>
+    </section>
+
+    <div id="hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-brand">Z<span>S</span> <small>SURVIVAL</small></div>
+        <div class="hud-stat"><span>WELLE</span><b id="waveValue">1</b></div>
+        <div class="hud-stat"><span>PUNKTE</span><b id="scoreValue">0</b></div>
+        <div class="hud-stat"><span>KILLS</span><b id="killsValue">0</b></div>
+        <div class="hud-stat"><span>ZEIT</span><b id="timeValue">00:00</b></div>
+        <div class="hud-stat coin-stat"><span>COINS</span><b id="coinsValue">0</b></div>
+        <button id="pauseBtn" class="pause-button" aria-label="Pause">Ⅱ</button>
+      </div>
+      <div class="hud-bottom">
+        <div class="health-block"><span>LEBEN</span><div class="bar"><i id="healthBar"></i></div><b id="healthText">100 / 100</b></div>
+        <div class="ammo-block"><span id="weaponName">PISTOLE</span><b id="ammoText">12 / 60</b><small id="reloadText"></small></div>
+        <div class="power-status" id="powerStatus"></div>
+        <div class="hint">R NACHLADEN · 1–5 WAFFEN · ESC PAUSE</div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
