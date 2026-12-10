@@ -1,0 +1,39 @@
+[
+  {
+    "slug": "coin-runner",
+    "title": "Coin Runner",
+    "description": "Lauf durch die Stadt, sammle Münzen und Diamanten und weiche den Gegnern aus. Auf der Stufe „Extrem“ warten drei Bosse.",
+    "controls": "Leertaste oder Linksklick zum Springen, X oder Rechtsklick zum Schießen",
+    "platform": ["desktop", "mobile"],
+    "thumbnail": "coin-runner/thumbnail.jpg",
+    "color": "#ffc928"
+  },
+  {
+    "slug": "kerschbaumer",
+    "title": "Neon Core",
+    "author": "Raphael Kerschbaumer",
+    "description": "Steuere dein Raumschiff durch ein digitales Netzwerk und schieß Viren, Drohnen und mehrstufige Bosse ab.",
+    "controls": "WASD oder Pfeiltasten zum Fliegen, X für die EMP-Schockwelle, gefeuert wird automatisch",
+    "platform": ["desktop"],
+    "thumbnail": "kerschbaumer/thumbnail.jpg",
+    "color": "#35d6e6"
+  },
+  {
+    "slug": "schulflucht",
+    "title": "Schulflucht",
+    "description": "Du bist nach dem Unterricht in der Schule eingeschlossen. Untersuche die Räume, löse Rätsel und finde in vier Levels den Weg hinaus.",
+    "controls": "WASD oder Pfeiltasten zum Gehen, E oder Leertaste zum Untersuchen",
+    "platform": ["desktop", "mobile"],
+    "thumbnail": "schulflucht/thumbnail.jpg",
+    "color": "#ff9d52"
+  },
+  {
+    "slug": "zombie",
+    "title": "Zombie Survival",
+    "description": "Eine Stadt, unendlich viele Zombiewellen. Sammle Coins, kauf dir bessere Waffen und halte so lange durch, wie du kannst.",
+    "controls": "WASD zum Bewegen, Maus zum Zielen und Schießen, R zum Nachladen",
+    "platform": ["desktop"],
+    "thumbnail": "zombie/thumbnail.jpg",
+    "color": "#ff7a6b"
+  }
+]

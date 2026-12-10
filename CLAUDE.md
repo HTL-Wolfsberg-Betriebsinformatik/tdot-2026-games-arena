@@ -19,11 +19,11 @@ Sprache im Projekt: **Deutsch** (UI-Texte, Beschreibungen, Commit-Messages dürf
 ├── games.json          # Manifest: Liste aller Spiele + Metadaten
 ├── .nojekyll           # Jekyll-Verarbeitung auf GitHub Pages deaktivieren
 ├── CLAUDE.md
-├── shared/             # optional: gemeinsame Assets der Übersichtsseite
+├── shared/             # Assets der Übersichtsseite (Schriften, Teppichmuster)
 └── <spiel-slug>/       # ein Ordner pro Spiel
     ├── index.html      # Einstiegspunkt – immer index.html!
     ├── README.md       # optional: kurze Spielerklärung
-    ├── thumbnail.png   # optional: Vorschaubild für die Übersicht (z. B. 640×360)
+    ├── thumbnail.jpg   # optional: Vorschaubild für die Übersicht (Format 4:3, z. B. 720×540)
     └── ...             # weitere JS/CSS/Assets des Spiels
 ```
 
@@ -46,16 +46,18 @@ Die Übersichtsseite liest `games.json` per `fetch()` und rendert daraus die Kar
     "slug": "coin-runner",
     "title": "Coin Runner – Ultimate Boss Edition",
     "author": "Name / Klasse",
-    "genre": "Arcade-Runner",
     "description": "Ein bis zwei Sätze für die Karte.",
     "controls": "Leertaste springen, X schießen",
     "platform": ["desktop", "mobile"],
-    "thumbnail": "coin-runner/thumbnail.png"
+    "thumbnail": "coin-runner/thumbnail.jpg",
+    "color": "#ffc928"
   }
 ]
 ```
 
 - `slug` muss exakt dem Ordnernamen entsprechen.
+- `color` ist die Gehäusefarbe des Automaten (helle Farbe, der Text darauf ist dunkel). Ohne Angabe wird eine Farbe aus der Palette in `index.html` gewählt.
+- `platform` ohne `"mobile"` zeigt „Nur am PC spielbar“ an.
 - Fehlende optionale Felder (`thumbnail`, `author`, …) muss die Übersicht sauber abfangen (Platzhalter statt kaputtem Bild).
 - Hinweis: `fetch()` auf `games.json` funktioniert **nicht** per `file://`. Lokal immer über einen Webserver testen (siehe unten).
 
@@ -64,7 +66,8 @@ Die Übersichtsseite liest `games.json` per `fetch()` und rendert daraus die Kar
 - Eine einzelne HTML-Datei (CSS/JS inline oder unter `shared/`).
 - Zeigt alle Spiele als Karten/Grid: Titel, Vorschaubild, Kurzbeschreibung, Steuerung, Autor:in, Button „Spielen".
 - Muss auf großem Bildschirm (Präsentations-PC/Beamer) und am Handy gut aussehen.
-- Optischer Stil: verspielt/arcade-artig passend zu den Spielen, aber gut lesbar.
+- Optischer Stil: Spielhalle. Jedes Spiel ist ein Automat (Leuchtschild, Bildschirm mit Screenshot, Bedienpult, Sockel mit Text) auf buntem Spielhallenteppich.
+- Schriften Bungee und Lexend liegen lokal unter `shared/` (beide SIL Open Font License).
 
 ## Lokal testen
 
@@ -80,7 +83,8 @@ Dabei prüfen: Übersicht lädt alle Einträge aus `games.json`, jeder Link öff
 
 - Repo auf GitHub, Pages aktivieren: *Settings → Pages → Deploy from a branch → `main` / `(root)`*.
 - `.nojekyll` im Root, damit Dateien/Ordner unverändert ausgeliefert werden.
-- URL-Schema: `https://<user>.github.io/<repo>/` (Übersicht) bzw. `…/<repo>/<slug>/` (Spiel).
+- Repo: https://github.com/HTL-Wolfsberg-Betriebsinformatik/tdot-2026-games-arena
+- Live: https://htl-wolfsberg-betriebsinformatik.github.io/tdot-2026-games-arena/ (Übersicht), `…/<slug>/` (Spiel). Jeder Push auf `main` geht live.
 - Keine Secrets, keine Server-Logik – alles ist öffentlich.
 
 ## Checkliste: neues Spiel aufnehmen
@@ -90,18 +94,19 @@ Dabei prüfen: Übersicht lädt alle Einträge aus `games.json`, jeder Link öff
 3. Beschreibung als `README.md` ablegen (falls vorhanden).
 4. localStorage-Keys auf Slug-Präfix prüfen/anpassen.
 5. Zurück-Link zur Übersicht ergänzen.
-6. Optional `thumbnail.png` (Screenshot) hinzufügen.
+6. Optional `thumbnail.jpg` (Screenshot) hinzufügen.
 7. Eintrag in `games.json` ergänzen.
 8. Lokal mit `python3 -m http.server` testen.
 
 ## Aktueller Stand der Spiele
 
-| Ordner | Einstieg (aktuell) | Beschreibung (aktuell) | Spiel | Offene Punkte |
-|---|---|---|---|---|
-| `coin-runner/` | `coin-runner.html` | `coin-runner.md` | Coin Runner – Arcade-Runner mit Bossfights | → `index.html`, `README.md`; nutzt localStorage |
-| `kerschbaumer/` | `index.html` ✅ | `kerschbaumer.md` (eigentlich der Entwicklungs-Prompt, sehr lang) | NEON CORE – Neon-Space-Shooter (Kerschbaumer Raphael) | Ordner ggf. → `neon-core`; kurze `README.md` erstellen; nutzt localStorage |
-| `schulflucht/` | `Schulflucht – Das Escape-Room-Spiel.html` | `Schulflucht – Das Escape-Room-Spiel.md` | Schulflucht – Escape-Room im Schulhaus | Dateinamen mit Leerzeichen/Gedankenstrich → `index.html`, `README.md` |
-| `zombie/` | `index.html` ✅ (+ `game.js`, `style.css`) | – | Zombie Survival – HTL Wolfsberg | `README.md` fehlt; nutzt localStorage |
+Alle Spiele starten über `index.html`, haben ein Vorschaubild und stehen in `games.json`. Die localStorage-Keys kollidieren derzeit nicht.
 
-Noch nicht vorhanden: `index.html` (Übersicht), `games.json`, `.nojekyll`, Git-Repository.
+| Ordner | Spiel | Offene Punkte |
+|---|---|---|
+| `coin-runner/` | Coin Runner | `coin-runner.md` → `README.md`; Autor:in fehlt; Zurück-Link fehlt |
+| `kerschbaumer/` | NEON CORE (Raphael Kerschbaumer) | `kerschbaumer.md` ist der Entwicklungsauftrag, kurze `README.md` fehlt; Zurück-Link fehlt |
+| `schulflucht/` | Schulflucht | `.md` → `README.md`; Autor:in fehlt; Zurück-Link fehlt |
+| `zombie/` | Zombie Survival | `README.md` fehlt; Autor:in fehlt; Zurück-Link fehlt |
+
 Diese Tabelle aktuell halten, wenn Spiele hinzukommen oder Punkte erledigt sind.
