@@ -34,7 +34,7 @@ Sprache im Projekt: **Deutsch** (UI-Texte, Beschreibungen, Commit-Messages dürf
 - **Alle Pfade relativ** (`style.css`, `./assets/x.png`), niemals absolut (`/style.css`), da die Seite unter `/<repo>/` liegt.
 - **Beschreibung als `README.md`** im Spielordner (nicht `<slug>.md` o. Ä.).
 - **localStorage-Keys mit Slug präfixen** (`coin-runner:highscore`). Auf GitHub Pages teilen sich **alle Spiele denselben Origin** – gleich benannte Keys (`highscore`) würden sich gegenseitig überschreiben.
-- **Zurück zur Übersicht**: Jedes Spiel sollte einen dezenten Link `../` zurück zur Galerie haben (am TdoT wichtig, damit Besucher:innen wechseln können, ohne die Adressleiste zu nutzen). Darf das Gameplay nicht stören.
+- **Zurück zur Übersicht**: Jedes Spiel sollte einen dezenten Link „Zur Übersicht“ (`../`) zurück zur Galerie haben (am TdoT wichtig, damit Besucher:innen wechseln können, ohne die Adressleiste zu nutzen). Darf das Gameplay nicht stören.
 
 ## games.json (Manifest)
 
@@ -104,9 +104,9 @@ Alle Spiele starten über `index.html`, haben ein Vorschaubild und stehen in `ga
 
 | Ordner | Spiel | Offene Punkte |
 |---|---|---|
-| `coin-runner/` | Coin Runner | `coin-runner.md` → `README.md`; Autor:in fehlt; Zurück-Link fehlt |
-| `kerschbaumer/` | NEON CORE (Raphael Kerschbaumer) | `kerschbaumer.md` ist der Entwicklungsauftrag, kurze `README.md` fehlt; Zurück-Link fehlt |
-| `schulflucht/` | Schulflucht | `.md` → `README.md`; Autor:in fehlt; Zurück-Link fehlt |
-| `zombie/` | Zombie Survival | `README.md` fehlt; Autor:in fehlt; Zurück-Link fehlt |
+| `coin-runner/` | Coin Runner | `coin-runner.md` → `README.md`; Autor:in fehlt |
+| `kerschbaumer/` | NEON CORE (Raphael Kerschbaumer) | `kerschbaumer.md` ist der Entwicklungsauftrag, kurze `README.md` fehlt |
+| `schulflucht/` | Schulflucht | `.md` → `README.md`; Autor:in fehlt |
+| `zombie/` | Zombie Survival | `README.md` fehlt; Autor:in fehlt |
 
 Diese Tabelle aktuell halten, wenn Spiele hinzukommen oder Punkte erledigt sind.
